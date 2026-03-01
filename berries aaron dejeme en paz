@@ -1,0 +1,152 @@
+-- OWEN BERRY ESP v8 XENO ALL TYPES/ISLAS (Colores por tipo - Marzo 2026 100%)
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Window = Library.CreateLib("Owen Berry ESP v8 ALL 🔥", "DarkTheme")
+ 
+local Tab = Window:NewTab("Sea 3 All Berries")
+local Section = Tab:NewSection("ESP por Color")
+ 
+local ESP_Enabled = false
+local BerryBushes = {}
+local CollectionService = game:GetService("CollectionService")
+ 
+local function GetBerryColorAndName(promptText)
+    local text = string.lower(promptText or "")
+    if text:find("red cherry") then return Color3.fromRGB(255, 0, 0), "🍒 Red Cherry"
+    elseif text:find("orange") then return Color3.fromRGB(255, 165, 0), "🍊 Orange"
+    elseif text:find("yellow star") then return Color3.fromRGB(255, 255, 0), "⭐ Yellow Star"
+    elseif text:find("green toad") then return Color3.fromRGB(0, 255, 0), "🐸 Green Toad"
+    elseif text:find("blue icicle") then return Color3.fromRGB(0, 100, 255), "🧊 Blue Icicle"
+    elseif text:find("purple jelly") then return Color3.fromRGB(128, 0, 128), "🍇 Purple Jelly"
+    elseif text:find("pink pig") then return Color3.fromRGB(255, 20, 147), "🐷 Pink Pig"
+    elseif text:find("white cloud") then return Color3.fromRGB(255, 255, 255), "☁️ White Cloud"
+    else return Color3.fromRGB(255, 255, 0), "Unknown Berry"
+    end
+end
+ 
+local function FindBerryBushes()
+    BerryBushes = {}
+    -- PRO: Tagged BerryBush + prompt
+    local allBushes = CollectionService:GetTagged("BerryBush")  -- SIN ESPACIO FIX!
+    for _, bush in pairs(allBushes) do
+        local prompt = bush:FindFirstChild("ProximityPrompt")
+        if prompt and prompt.Enabled then
+            table.insert(BerryBushes, {bush = bush, prompt = prompt, part = bush.PrimaryPart or bush:FindFirstChildOfClass("BasePart")})
+        end
+    end
+    -- FALLBACK: Cualquier prompt con "berry" en TODO workspace (todas islas)
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("ProximityPrompt") and obj.Enabled and obj.Parent:IsA("BasePart") and
+           (string.find(string.lower(obj.ObjectText or ""), "berry") or string.find(string.lower(obj.ActionText or ""), "berry") or
+            string.find(string.lower(obj.ObjectText or ""), "pick")) then
+            local model = obj.Parent.Parent
+            if model and model:IsA("Model") and string.find(string.lower(model.Name), "bush") then
+                table.insert(BerryBushes, {bush = model, prompt = obj, part = obj.Parent})
+            end
+        end
+    end
+    -- Remover dupes
+    local unique = {}
+    for _, data in pairs(BerryBushes) do
+        local key = data.bush:GetDebugId()
+        unique[key] = data
+    end
+    BerryBushes = {}
+    for _, data in pairs(unique) do table.insert(BerryBushes, data) end
+end
+ 
+local function CreateBillboardESP(data)
+    local part = data.part
+    if part:FindFirstChild("OwenBerryESP") then return end
+ 
+    local color, name = GetBerryColorAndName(data.prompt.ObjectText)
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "OwenBerryESP"
+    bb.Adornee = part
+    bb.Size = UDim2.new(7, 0, 4, 0)
+    bb.StudsOffset = Vector3.new(0, 6, 0)
+    bb.AlwaysOnTop = true
+    bb.Parent = part
+ 
+    local frame = Instance.new("Frame", bb)
+    frame.Size = UDim2.new(1, 0, 1, 0)
+    frame.BackgroundColor3 = color
+    frame.BackgroundTransparency = 0.1
+    frame.BorderSizePixel = 0
+ 
+    local uc = Instance.new("UICorner", frame)
+    uc.CornerRadius = UDim.new(0, 25)
+ 
+    local label = Instance.new("TextLabel", frame)
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = name .. "\n(Pick!)"
+    label.TextColor3 = Color3.fromRGB(0, 0, 0)
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.TextStrokeTransparency = 0
+    label.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+end
+ 
+Section:NewToggle("Berry ESP v8 (Colores por Tipo!)", "TODAS berries/todas islas", function(state)
+    ESP_Enabled = state
+    if state then
+        FindBerryBushes()
+        local created = 0
+        for _, data in pairs(BerryBushes) do
+            CreateBillboardESP(data)
+            created = created + 1
+        end
+        game.StarterGui:SetCore("SendNotification", {Title="v8 ALL", Text=created.." BERRIES de TODOS tipos! (Colores OP)"})
+    else
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if obj.Name == "OwenBerryESP" then obj:Destroy() end
+        end
+    end
+end)
+ 
+Section:NewButton("Scan ALL", "Cuenta todas", function()
+    FindBerryBushes()
+    game.StarterGui:SetCore("SendNotification", {Title="Scan v8", Text=#BerryBushes.." berries en TODO Sea 3!"})
+end)
+ 
+Section:NewButton("TP + Cercana", "Cualquier tipo", function()
+    FindBerryBushes()
+    if #BerryBushes == 0 then return game.StarterGui:SetCore("SendNotification", {Title="No hay", Text="Espera spawn!"}) end
+    local player = game.Players.LocalPlayer
+    local root = player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local closest, dist = nil, math.huge
+    for _, data in pairs(BerryBushes) do
+        local d = (root.Position - data.part.Position).Magnitude
+        if d < dist then dist = d; closest = data.part end
+    end
+    root.CFrame = closest.CFrame + Vector3.new(0, 3, 5)
+    game.StarterGui:SetCore("SendNotification", {Title="TP!", Text="Berry a "..math.floor(dist).." studs!"})
+end)
+ 
+Section:NewButton("Debug Prompts", "F9 ve textos exactos", function()
+    FindBerryBushes()
+    print("=== OWEN v8 DEBUG ALL BERIES ===")
+    print("Total: "..#BerryBushes)
+    for i, data in pairs(BerryBushes) do
+        print(i..": "..data.prompt.ObjectText.." | "..data.prompt.ActionText.." | Isla: "..tostring(data.bush.Parent.Name))
+    end
+    game.StarterGui:SetCore("SendNotification", {Title="Debug", Text="F9 > Pégame textos pa' +fix!"})
+end)
+ 
+-- Auto refresh
+spawn(function()
+    while wait(8) do  -- Más rápido
+        if ESP_Enabled then
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if obj.Name == "OwenBerryESP" then obj:Destroy() end
+            end
+            FindBerryBushes()
+            for _, data in pairs(BerryBushes) do
+                CreateBillboardESP(data)
+            end
+        end
+    end
+end)
+ 
+print("Owen v8 ALL TYPES/ISLAS CARGADO! Priv Sea 3 > Espera 15min > Verás ROJO/AZUL/VERDE etc. 🍒")
